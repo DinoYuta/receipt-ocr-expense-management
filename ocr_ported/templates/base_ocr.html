@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>{% block title %}OCR{% endblock %}</title>
+
+  <style>
+    :root{
+      --bg:#0b1220;
+      --card:#101b2f;
+      --text:#e8eefc;
+      --muted:#a8b3cf;
+      --line:rgba(255,255,255,.08);
+      --brand:#7c5cff;
+      --brand2:#22c55e;
+      --danger:#ef4444;
+      --shadow: 0 12px 40px rgba(0,0,0,.35);
+      --r:16px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      background: radial-gradient(900px 600px at 20% 0%, rgba(124,92,255,.25), transparent 60%),
+                  radial-gradient(900px 600px at 80% 10%, rgba(34,197,94,.18), transparent 60%),
+                  var(--bg);
+      color:var(--text);
+      min-height:100vh;
+    }
+
+    /* Layout */
+    .shell{display:flex; min-height:100vh;}
+
+    .sidebar{
+      width:260px;
+      padding:16px 14px 18px;
+      border-right:1px solid var(--line);
+      background: rgba(255,255,255,.02);
+      backdrop-filter: blur(8px);
+      position:relative;
+      transition: width .18s ease, transform .18s ease;
+      overflow:hidden;
+    }
+
+    /* Nút ☰ cố định góc trái trên của màn hình (luôn đứng yên) */
+    .sidebar-toggle{
+      position:fixed;           
+      top:12px;
+      left:12px;
+      width:42px;
+      height:42px;
+      border-radius:14px;
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.03);
+      color: var(--text);
+      cursor:pointer;
+      box-shadow: var(--shadow);
+      display:grid;
+      place-items:center;
+      font-size:18px;
+      z-index:1001;             /* trên cả sidebar */
+    }
+
+    .sidebar-body{
+      padding-top:56px;         /* chừa chỗ nhìn cho nút ☰ */
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+      min-height: calc(100vh - 16px - 18px);
+    }
+
+    /* User card nổi bật */
+    .usercard{
+      padding:14px;
+      border-radius:18px;
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.03);
+      box-shadow: var(--shadow);
+      display:flex;
+      align-items:center;
+      gap:12px;
+    }
+    .avatar{
+      width:48px;height:48px;
+      border-radius:16px;
+      background: linear-gradient(135deg, rgba(124,92,255,.95), rgba(34,197,94,.85));
+      display:grid;place-items:center;
+      font-weight:900;
+    }
+    .usercard .name{font-weight:800; font-size:14px; line-height:1.2}
+    .usercard .phone{font-size:13px; color:var(--muted); margin-top:4px; display:flex; gap:8px; align-items:center;}
+
+    .nav{display:grid; gap:10px;}
+    .nav .sub{font-size:13px; color:var(--muted); margin:4px 6px 0;}
+    .nav a{
+      text-decoration:none;
+      color:var(--muted);
+      padding:14px 14px;
+      border-radius:18px;
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.02);
+      display:flex; align-items:center; gap:12px;
+      transition:.15s;
+    }
+    .nav a:hover{
+      color:var(--text);
+      border-color: rgba(124,92,255,.45);
+      background: rgba(124,92,255,.10);
+    }
+    .nav a.active{
+      color:var(--text);
+      border-color: rgba(124,92,255,.55);
+      background: rgba(124,92,255,.18);
+    }
+    .nav a .icon{
+      width:40px;height:40px;
+      border-radius:16px;
+      border:1px solid var(--line);
+      background: rgba(0,0,0,.16);
+      display:grid;place-items:center;
+      font-size:18px;
+      flex:0 0 auto;
+    }
+    .nav a .label{font-weight:700}
+
+    /* Logout button */
+    .logout-wrap{margin-top:auto;}
+    .btn-logout{
+      width:100%;
+      padding:14px 14px;
+      border-radius:18px;
+      border:1px solid rgba(239,68,68,.35);
+      background: rgba(239,68,68,.12);
+      color: var(--text);
+      cursor:pointer;
+      display:flex; align-items:center; justify-content:center; gap:10px;
+      font-weight:800;
+    }
+    .btn-logout:hover{
+      background: rgba(239,68,68,.18);
+      border-color: rgba(239,68,68,.5);
+    }
+
+    /* Main */
+    .main{flex:1;}
+    .main-inner{max-width:1050px; margin:32px auto; padding:0 16px;}
+
+    /* Overlay cho mobile */
+    .backdrop{
+      position:fixed;
+      inset:0;
+      background: rgba(0,0,0,.45);
+      z-index:1000;
+      display:none;
+    }
+    .shell.drawer-open .backdrop{ display:block; }
+
+    /* =========================
+       COLLAPSED: chỉ còn nút ☰
+       ========================= */
+    .shell.sidebar-collapsed .sidebar{
+      width:72px;
+      padding:12px 10px;
+    }
+    .shell.sidebar-collapsed .sidebar-body{
+      display:none;  
+    }
+
+    /* ===== Mobile drawer ===== */
+    @media (max-width: 860px){
+      /* sidebar nằm trên cùng, trượt ra/vào */
+      .sidebar{
+        position:fixed;
+        top:0;
+        left:0;
+        height:100vh;
+        z-index:1000;
+        transform: translateX(-110%);
+      }
+      .shell.drawer-open .sidebar{
+        transform: translateX(0);
+      }
+
+      /* main full width */
+      .main-inner{ margin:72px auto 24px; } /* chừa khoảng cho nút ☰ */
+    }
+  </style>
+
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-label="Toggle sidebar">☰</button>
+
+  <div class="shell" id="shell">
+    <div class="backdrop" id="backdrop"></div>
+
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-body">
+        <!-- User info nổi bật -->
+        <div class="usercard">
+          <div class="avatar">
+            {{ request.user.name|default:"U"|slice:":1" }}
+          </div>
+          <div>
+            <div class="name">{{ request.user.name }}</div>
+            <div class="phone">📞 {{ request.user.phone }}</div>
+          </div>
+        </div>
+
+        <!-- Menu -->
+        <div class="nav">
+          <div class="sub">MENU</div>
+
+          <a href="{% url 'ocr_ported:ocr_page' %}" class="{% if active_menu == 'ocr' %}active{% endif %}">
+            <span class="icon">📌</span>
+            <span class="label">Quản lý chi tiêu</span>
+          </a>
+
+          <a href="{% url 'ocr_ported:my_dropdown' %}" class="{% if active_menu == 'dropdown' %}active{% endif %}">
+            <span class="icon">🧾</span>
+            <span class="label">Danh sách chi tiêu</span>
+          </a>
+        </div>
+
+        <!-- Logout -->
+        <div class="logout-wrap">
+          <form action="{% url 'logout' %}" method="post">
+            {% csrf_token %}
+            <button class="btn-logout" type="submit">🚪 Đăng xuất</button>
+          </form>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="main-inner">
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function(){
+      const shell = document.getElementById("shell");
+      const btn = document.getElementById("sidebarToggle");
+      const backdrop = document.getElementById("backdrop");
+
+      const isMobile = () => window.matchMedia("(max-width: 860px)").matches;
+
+      // Load trạng thái collapse (desktop)
+      const saved = localStorage.getItem("sidebarCollapsed");
+      if(saved === "1") shell.classList.add("sidebar-collapsed");
+
+      function openDrawer(){
+        shell.classList.add("drawer-open");
+      }
+      function closeDrawer(){
+        shell.classList.remove("drawer-open");
+      }
+
+      btn?.addEventListener("click", () => {
+        if(isMobile()){
+          // Mobile: toggle drawer
+          shell.classList.contains("drawer-open") ? closeDrawer() : openDrawer();
+          return;
+        }
+        // Desktop: toggle collapse (chỉ còn ☰)
+        shell.classList.toggle("sidebar-collapsed");
+        localStorage.setItem("sidebarCollapsed", shell.classList.contains("sidebar-collapsed") ? "1" : "0");
+      });
+
+      backdrop?.addEventListener("click", closeDrawer);
+
+      // Khi resize từ mobile -> desktop thì đóng drawer
+      window.addEventListener("resize", () => {
+        if(!isMobile()) closeDrawer();
+      });
+    })();
+  </script> 
+  {% if messages %}
+    {% for m in messages %}
+      <script>
+        document.addEventListener("DOMContentLoaded", ()=>{
+          showToast("{{ m|escapejs }}", "success");
+        });
+      </script>
+    {% endfor %}
+  {% endif %}
+</body>
+</html>

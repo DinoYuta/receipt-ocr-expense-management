@@ -1,0 +1,54 @@
+{% extends "base_ocr.html" %}
+{% block title %}Users Dropdown{% endblock %}
+
+{% block content %}
+  <div style="padding:18px; border:1px solid var(--line); border-radius:var(--r); background:rgba(255,255,255,.03); box-shadow:var(--shadow);">
+    <h2 style="margin:0 0 8px;">🧾 Hóa đơn của bạn</h2>
+    <div style="color:var(--muted); font-size:13px; margin-bottom:14px;">
+      Nhóm theo tháng/năm – chỉ hiển thị dữ liệu của tài khoản hiện tại.
+    </div>
+
+    {% if grouped %}
+      <div style="display:grid; gap:10px;">
+        {% for month, recs in grouped.items %}
+          <details style="border:1px solid var(--line); border-radius:14px; background:rgba(0,0,0,.12); padding:12px;" open>
+            <summary style="cursor:pointer; font-weight:700;">
+              📅 Tháng {{ month }} <span style="color:var(--muted); font-weight:400;">({{ recs|length }} hóa đơn)</span>
+            </summary>
+
+            <div style="margin-top:12px; overflow-x:auto;">
+              <table style="width:100%; border-collapse:collapse; font-size:14px;">
+                <thead style="color:var(--muted);">
+                  <tr>
+                    <th style="text-align:left; padding:8px;">Ảnh</th>
+                    <th style="text-align:left; padding:8px;">Danh mục</th>
+                    <th style="text-align:right; padding:8px;">Số tiền</th>
+                    <th style="text-align:left; padding:8px;">Ngày</th>
+                    <th style="text-align:left; padding:8px;">Ghi chú</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for r in recs %}
+                    <tr style="border-top:1px solid var(--line);">
+                      <td style="padding:8px;">
+                        {% if r.image %}
+                          <img src="{{ r.image.url }}" style="height:42px; border-radius:10px; border:1px solid var(--line);" />
+                        {% else %}—{% endif %}
+                      </td>
+                      <td style="padding:8px;">{{ r.get_category_display }}</td>
+                      <td style="padding:8px; text-align:right;">{{ r.total_amount }}</td>
+                      <td style="padding:8px;">{{ r.created_at|date:"d/m/Y H:i" }}</td>
+                      <td style="padding:8px; color:var(--muted);">{{ r.note|default:"" }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div style="color:var(--muted);">Chưa có hóa đơn nào.</div>
+    {% endif %}
+  </div>
+{% endblock %}

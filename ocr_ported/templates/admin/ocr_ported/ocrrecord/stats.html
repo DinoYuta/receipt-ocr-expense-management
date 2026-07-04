@@ -1,0 +1,34 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+  <h1>Thống kê chi tiêu</h1>
+
+  <p>
+    <strong>Tổng chi tiêu:</strong>
+    {{ total_spent|floatformat:0 }} đ
+  </p>
+
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Loại chi tiêu</th>
+        <th>Tổng tiền</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in by_category %}
+        <tr>
+          <td>{{ row.category }}</td>
+          <td>{{ row.total|floatformat:0 }} đ</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="2">Chưa có dữ liệu.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <p>
+    <a href="{% url 'admin:ocr_ocrrecord_changelist' %}">← Quay lại danh sách hóa đơn</a>
+  </p>
+{% endblock %}

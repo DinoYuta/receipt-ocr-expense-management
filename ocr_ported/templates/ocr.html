@@ -1,0 +1,907 @@
+{% extends "base_ocr.html" %}
+{% load static %}
+
+{% block title %}Quản lý chi tiêu{% endblock %}
+
+{% block extra_head %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="{% static 'ocr_ported/css/ocr.css' %}">
+{% endblock %}
+
+{% block content %}
+  <div class="container">
+    <div class="header">
+      <div class="title">
+        <div class="logo">₫</div>
+        <div>
+          <h1>Quản lý chi tiêu (OCR + AI)</h1>
+          <div class="subtitle">Nhập nhanh • Chụp hóa đơn • AI phân loại • Thống kê & cảnh báo</div>
+        </div>
+      </div>
+      <div class="pill" id="todayPill">Hôm nay: --/--/----</div>
+    </div>
+
+    <div class="grid">
+      <!-- LEFT: Main -->
+      <div class="card">
+        <div class="hd">
+          <div class="left">
+            <b>Thêm chi tiêu</b>
+            <span class="tag" id="statusTag">Sẵn sàng</span>
+          </div>
+          <button class="btn danger" id="btnReset" type="button">🧹 Làm mới</button>
+        </div>
+
+        <div class="bd">
+          <div class="tabs">
+            <div class="tab active" data-tab="quick">⚡ Nhập nhanh</div>
+            <div class="tab" data-tab="receipt">📸 Hóa đơn</div>
+            <div class="tab" data-tab="stats">📊 Thống kê</div>
+          </div>
+
+          <!-- QUICK ADD -->
+          <div class="section active" id="tab-quick">
+            <div style="margin-top:14px;">
+              <label class="small">Nhập nội dung (ví dụ: <i>cafe 25k</i>, <i>ăn trưa 50.000</i>, <i>xăng 100k</i>)</label>
+              <input class="input" id="quickText" placeholder="Nhập chi tiêu..." />
+              <div class="hint">Mẹo: Gõ “k” = nghìn. AI sẽ đề xuất danh mục.</div>
+
+              <div class="chips" id="quickChips">
+                <div class="chip" data-cat="food">🍜 Ăn uống</div>
+                <div class="chip" data-cat="house">🏠 Nhà cửa</div>
+                <div class="chip" data-cat="move">⛽ Đi lại</div>
+                <div class="chip" data-cat="stuff">🛒 Mua sắm</div>
+                <div class="chip" data-cat="other">📦 Khác</div>
+              </div>
+
+              <div class="row" style="margin-top:12px;">
+                <button class="btn primary" id="btnSuggestText" type="button">🤖 AI gợi ý danh mục</button>
+                <button class="btn success" id="btnSaveQuick" type="button">✅ Lưu nhanh</button>
+              </div>
+
+              <div class="hint" id="quickAiHint" style="margin-top:10px; color: rgba(255,255,255,.72); font-size:12px;">AI: --</div>
+
+              <div class="divider"></div>
+
+              <label class="small">Ghi chú</label>
+              <textarea id="quickNote" placeholder="Thêm ghi chú..."></textarea>
+            </div>
+          </div>
+
+          <!-- RECEIPT OCR -->
+          <div class="section" id="tab-receipt">
+            <div style="margin-top:14px;">
+              <div class="row">
+                <!-- Chọn ảnh / chụp ảnh: mobile sẽ mở camera nếu bấm -->
+                <label class="btn primary" style="cursor:pointer;">
+                  📷 Chụp ảnh / Chọn file
+                  <input id="upload" type="file" accept="image/*" style="display:none;">
+                </label>
+
+                <button class="btn" id="btnAnalyze" type="button" disabled>🤖 AI phân loại + OCR</button>
+                <div class="hint" id="aiHint" style="margin-top:8px;">AI: --</div>
+                <button class="btn" id="btnRememberVendor" type="button" disabled>💡 Ghi nhớ danh mục cho cửa hàng này</button>
+
+              </div>
+
+              <div class="previewWrap">
+                <img id="preview" class="preview" alt="preview" />
+                <div>
+                  <div class="small">Danh mục</div>
+                  <div class="chips" id="categoryChips">
+                    <div class="chip" data-cat="food">🍜 Tiền ăn</div>
+                    <div class="chip" data-cat="house">🏠 Tiền nhà</div>
+                    <div class="chip" data-cat="move">⛽ Đi lại</div>
+                    <div class="chip" data-cat="stuff">🛒 Đồ dùng</div>
+                    <div class="chip" data-cat="other">📦 Khác</div>
+                  </div>
+
+                  <div class="divider"></div>
+
+                  <div class="small">Tổng tiền (OCR)</div>
+                  <div class="row" style="align-items:center; margin-top:6px;">
+                  <input class="input" id="amountInput" type="text" value="" placeholder="--" style="max-width:220px;">
+                  <button class="btn" id="btnEditAmount" type="button">✏️ Sửa</button>
+                  <button class="btn success" id="btnSaveAmount" type="button" disabled>💾 Lưu</button>
+                  </div>
+
+                  <div class="hint" style="margin-top:6px;">
+                    Lịch sử sửa tổng tiền:
+                  </div>
+                  <div id="amountLogs" class="small" style="margin-top:6px; line-height:1.6;"></div>
+
+
+                  <div style="margin-top:10px;">
+                    <label class="small">Ghi chú</label>
+                    <textarea id="noteBox" placeholder="Thêm ghi chú..."></textarea>
+                  </div>
+
+                  <div class="row" style="margin-top:10px;">
+                    <button class="btn success" id="btnSaveReceipt" type="button" disabled>✅ Lưu hóa đơn</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="hint">Bạn có thể chọn danh mục thủ công hoặc dùng AI phân loại.</div>
+            </div>
+          </div>
+
+          <!-- STATS -->
+          <div class="section" id="tab-stats">
+            <div style="margin-top:14px;">
+              <div class="kpis">
+                <div class="kpi">
+                  <div class="l">Tổng hôm nay</div>
+                  <div class="v" id="kpiToday">--</div>
+                </div>
+                <div class="kpi">
+                  <div class="l">Tổng tháng này</div>
+                  <div class="v" id="kpiMonth">--</div>
+                </div>
+                <div class="kpi">
+                  <div class="l">Ngân sách tháng</div>
+                  <div class="v" id="kpiBudget">--</div>
+                </div>
+                <div class="kpi">
+                  <div class="l">Danh mục top</div>
+                  <div class="v" id="kpiTopCat">--</div>
+                </div>
+                <div class="kpi">
+                  <div class="l">So với tháng trước</div>
+                  <div class="v" id="kpiCompare">--</div>
+                  <div class="l" id="kpiGrowth">--</div>
+                </div>
+              </div>
+
+              <div class="alert" id="alertBox">
+                ⚠️ <b>Cảnh báo:</b> Bạn đã vượt ngân sách tháng. Hãy cân nhắc giảm chi tiêu!
+              </div>
+
+              <div class="row" style="margin-top:12px; align-items:center;">
+              <select class="input" id="selMonth" style="max-width:140px;"></select>
+              <select class="input" id="selYear" style="max-width:140px;"></select>
+
+              <button class="btn primary" id="btnLoadStats" type="button">🔄 Tải thống kê</button>
+              <button class="btn success" id="btnExportReport" type="button">📤 Xuất báo cáo</button>
+              <button class="btn" id="btnSetBudget" type="button">💡 Đặt ngân sách</button>
+              </div>
+
+
+              <div class="hint">Phần thống kê nên lấy từ backend (tổng theo ngày/tháng, top danh mục…).</div>
+              <!-- Charts -->
+              <div style="margin-top:14px;">
+              <div class="divider"></div>
+
+              <div class="kpi" style="margin-bottom:12px;">
+                <div class="l">Biểu đồ chi tiêu theo ngày (tháng hiện tại)</div>
+                <canvas id="barDaily"></canvas>
+              </div>
+
+              <div class="kpi">
+                <div class="l">Tỷ lệ chi tiêu theo danh mục</div>
+                <canvas id="donutCategory"></canvas>
+              </div>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- RIGHT: Tips / last action -->
+      <div class="card">
+        <div class="hd">
+          <div class="left">
+            <b>Gợi ý & Trạng thái</b>
+          </div>
+          <span class="tag" id="connTag">API: --</span>
+        </div>
+        <div class="bd">
+          <div class="small">Hành động gần nhất</div>
+          <div style="margin-top:8px; padding:12px; border:1px solid var(--line); border-radius:14px; background:rgba(255,255,255,.03);">
+            <div id="lastAction" class="small">Chưa có.</div>
+          </div>
+
+          <div class="divider"></div>
+          <div class="small">Luồng đề xuất (đúng yêu cầu của bạn)</div>
+          <ul class="small" style="line-height:1.7; margin-top:8px;">
+            <li><b>Nhập nhanh</b> → AI gợi ý danh mục → Lưu</li>
+            <li><b>Chụp/Chọn hóa đơn</b> → Upload temp → AI phân loại + OCR → Lưu</li>
+            <li><b>Thống kê</b> → Tính tổng + cảnh báo vượt ngân sách</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="invoiceErrorModal" class="ocr-modal hidden">
+      <div class="ocr-modal-box">
+        <div class="icon">❌</div>
+        <h2>Không phải hóa đơn</h2>
+        <p>Ảnh bạn tải lên không phải là hóa đơn hợp lệ.<br>Vui lòng thử lại.</p>
+        <button onclick="resetUpload()">Tải ảnh khác</button>
+      </div>
+    </div>
+    
+  </div>
+
+<script>
+  const URLS = {
+    stats: "{% url 'ocr_ported:stats' %}",
+    getBudget: "{% url 'ocr_ported:get_budget' %}",
+    setBudget: "{% url 'ocr_ported:set_budget' %}",
+    // các cái khác nếu muốn cũng nên đưa vào đây
+  };
+
+  // ===== Helpers =====
+  const $ = (id) => document.getElementById(id);
+  const moneyFmt = (n) => (Number(n)||0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+
+  function setStatus(text){ $("statusTag").textContent = text; }
+  function logAction(text){ $("lastAction").textContent = text; }
+
+  function setActiveChip(containerId, cat){
+    document.querySelectorAll(`#${containerId} .chip`).forEach(c=>{
+      c.classList.toggle("active", c.dataset.cat === cat);
+    });
+  }
+
+  async function safeFetch(url, options){
+    try{
+      const res = await fetch(url, options);
+      $("connTag").textContent = "API: OK";
+      return res;
+    }catch(e){
+      $("connTag").textContent = "API: Lỗi";
+      throw e;
+    }
+  }
+
+  // ===== Today pill =====
+  const t = new Date();
+  const dd = String(t.getDate()).padStart(2,'0');
+  const mm = String(t.getMonth()+1).padStart(2,'0');
+  const yy = t.getFullYear();
+  $("todayPill").textContent = `Hôm nay: ${dd}/${mm}/${yy}`;
+
+  // ===== Tabs =====
+  document.querySelectorAll(".tab").forEach(tab=>{
+    tab.addEventListener("click", ()=>{
+      document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+      document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));
+      tab.classList.add("active");
+      $("tab-" + tab.dataset.tab).classList.add("active");
+
+      // Khi mở tab Thống kê: tự load ngân sách + thống kê
+      if(tab.dataset.tab === "stats"){
+        loadBudget().then(loadStats).catch(()=>{});
+      }
+    });
+  });
+
+  // ===== Reset =====
+  $("btnReset").addEventListener("click", ()=>{
+    // quick
+    $("quickText").value = "";
+    $("quickNote").value = "";
+    setActiveChip("quickChips", null);
+
+    // receipt
+    $("preview").style.display="none";
+    $("preview").src="";
+    $("noteBox").value="";
+    $("amountInput").value="";
+    $("amountLogs").innerHTML="";
+    $("btnSaveAmount").disabled = true;
+    $("btnSaveReceipt").disabled = true;
+    setActiveChip("categoryChips", null);
+    $("btnAnalyze").disabled = true;
+    $("btnSaveReceipt").disabled = true;
+
+    setStatus("Sẵn sàng");
+    logAction("Đã làm mới form.");
+  });
+
+  // =========================
+  // 1) QUICK ADD (Nhập nhanh)
+  // =========================
+  let quickCat = null;
+
+  document.querySelectorAll("#quickChips .chip").forEach(chip=>{
+    chip.addEventListener("click", ()=>{
+      quickCat = chip.dataset.cat;
+      setActiveChip("quickChips", quickCat);
+    });
+  });
+
+  // AI suggest category for text (bạn tạo backend: /ai-classify-text/)
+  $("btnSuggestText").addEventListener("click", async ()=>{
+    const text = $("quickText").value.trim();
+    if(!text){ alert("Bạn chưa nhập nội dung!"); return; }
+
+    setStatus("Đang AI gợi ý...");
+    logAction("Gửi AI phân loại từ nhập nhanh...");
+
+    // Backend trả: { category, amount, confidence, mode, vendor }
+    const res = await safeFetch("/ocr/ai-classify-text/", {
+      method:"POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ text })
+    });
+    const data = await res.json();
+
+    // 1) Activate chip theo category gợi ý
+    document.querySelectorAll("#quickChips .chip").forEach(ch => ch.classList.remove("active"));
+    const chip = document.querySelector(`#quickChips .chip[data-cat="${data.category}"]`);
+    if(chip) chip.classList.add("active");
+    quickCat = data.category || null;
+
+
+    // 2) Hiển thị hint riêng cho nhập nhanh (không dùng aiHint của hóa đơn)
+    const conf = data.confidence;
+    const mode = data.mode;
+    const vendor = data.vendor || "";
+    $("quickAiHint").textContent = `AI: ${data.category || "--"} • conf: ${conf ?? "--"} • mode: ${mode || "--"} • vendor: ${vendor || "--"}`;
+
+    // 3) (tuỳ chọn) nếu AI bóc được số tiền từ text thì gợi ý user kiểm tra
+    if(data.amount && Number(data.amount) > 0){
+      logAction(`AI gợi ý số tiền: ${moneyFmt(data.amount)}đ`);
+    }
+    setStatus("Sẵn sàng");
+  });
+
+  $("btnSaveQuick").addEventListener("click", async ()=> {
+    const text = $("quickText").value.trim();
+    if(!text){ alert("Bạn chưa nhập nội dung!"); return; }
+  
+    // lấy category từ quickCat 
+    let cat = quickCat;
+    if(!cat){
+      const active = document.querySelector("#quickChips .chip.active");
+      cat = active ? active.dataset.cat : "auto"; 
+    }
+  
+    const note = $("quickNote").value.trim();
+  
+    setStatus("Đang lưu nhanh...");
+    logAction("Đang lưu chi tiêu nhập nhanh...");
+  
+    const res = await safeFetch("/ocr/quick-add/", {
+      method:"POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ text, category: cat, note })
+    });
+  
+    const data = await res.json();
+    if(data.error){
+      alert(data.error);
+      setStatus("Sẵn sàng");
+      return;
+    }
+  
+    setStatus("Sẵn sàng");
+    logAction(`Đã lưu nhanh: ${moneyFmt(data.total_amount)}đ • ${data.category}`);
+  
+    // reset form nhập nhanh
+    $("quickText").value = "";
+    $("quickNote").value = "";
+    quickCat = null;
+    setActiveChip("quickChips", null);
+    $("quickAiHint").textContent = "AI: --";
+
+    if(data.error){
+      showToast("❌ Lưu thất bại", "error");
+      return;
+    }
+  
+    showToast("✅ Đã lưu chi tiêu thành công!", "success");
+  
+    // reset form
+    $("quickText").value = "";
+    $("quickNote").value = "";
+    quickCat = null;
+    setActiveChip("quickChips", null);
+    $("quickAiHint").textContent = "AI: --";
+  
+  });
+  
+
+  // =======================
+  // 2) RECEIPT OCR (Hóa đơn)
+  // =======================
+  let currentImage = null;
+  let currentRecordID = null;
+  let selectedCat = null;
+  let ocrTotal = null;
+
+  // manual category choose
+  document.querySelectorAll("#categoryChips .chip").forEach(chip=>{
+    chip.addEventListener("click", ()=>{
+      selectedCat = chip.dataset.cat;
+      setActiveChip("categoryChips", selectedCat);
+    });
+  });
+
+  // upload temp + preview
+  $("upload").addEventListener("change", async function(){
+    // FIX: mỗi lần chọn ảnh mới -> reset toàn bộ trạng thái hóa đơn cũ
+    resetReceiptState();
+
+    const file = this.files[0];
+    if(!file) return;
+
+
+    currentImage = file;
+    setStatus("Đang upload ảnh...");
+    logAction("Upload ảnh tạm thời...");
+
+    const fd = new FormData();
+    fd.append("image", file);
+
+    let data = {};
+    try{
+      const res = await safeFetch("/ocr/upload-temp/", { method:"POST", body: fd });
+      data = await res.json().catch(() => ({}));
+    }catch(e){
+      data = {};
+    }
+    $("preview").src = data.temp_url || URL.createObjectURL(file);
+    $("preview").style.display = "block";
+
+    // sau khi upload xong cho phép bấm AI phân tích
+    $("btnAnalyze").disabled = false;
+    setStatus("Sẵn sàng");
+    logAction("Đã upload. Bạn có thể bấm AI phân loại + OCR.");
+  });
+
+  // Load amount edit logs
+  // ===== Receipt state helpers (FIX: tránh dính danh mục hóa đơn trước) =====
+  function resetReceiptState(){
+    // reset state variables
+    currentImage = null;
+    currentRecordID = null;
+    selectedCat = null;
+    ocrTotal = null;
+
+    // UI reset
+    setActiveChip("categoryChips", null);
+    $("aiHint").textContent = "AI: --";
+    $("btnRememberVendor").disabled = true;
+
+    $("preview").style.display = "none";
+    $("preview").src = "";
+    $("noteBox").value = "";
+    $("amountInput").value = "";
+    $("amountLogs").innerHTML = "";
+
+    $("btnAnalyze").disabled = true;
+    $("btnSaveReceipt").disabled = true;
+    $("btnSaveAmount").disabled = true;
+  }
+
+  function getReceiptSelectedCategory(){
+    // ưu tiên biến selectedCat (được set khi click chip), nếu không có thì đọc UI
+    if(selectedCat) return selectedCat;
+    const active = document.querySelector("#categoryChips .chip.active");
+    return active ? active.dataset.cat : null;
+  }
+// AI classify + OCR in one click:
+  // - gợi ý: backend /ocr-save/ có thể tự detect category nếu category = "auto"
+  $("btnAnalyze").addEventListener("click", async ()=>{
+    if(!currentImage){ alert("Chưa có ảnh!"); return; }
+
+    setStatus("Đang AI phân tích...");
+    logAction("Gọi OCR + AI phân loại...");
+
+    const fd = new FormData();
+    fd.append("category", selectedCat || "auto"); // auto = backend tự phân loại
+    fd.append("image", currentImage);
+
+    let res;
+    try {
+      res = await fetch("/ocr/ocr-save/", { method: "POST", body: fd });
+    } catch (e) {
+      showToast("❌ Không kết nối được server", "error");
+      return;
+    }
+
+    if(!res.ok){
+      showToast("OCR chưa xử lý được ảnh này.", "warn");
+      setStatus("Sẵn sàng");
+      return;
+    }    
+    
+    const data = await res.json();
+
+
+    currentRecordID = data.id;
+    ocrTotal = data.total_amount || 0;
+
+    if(data.category){
+      selectedCat = data.category;
+      setActiveChip("categoryChips", selectedCat);
+    }
+
+    window.lastVendor = (data.ai && data.ai.vendor) ? data.ai.vendor : "";
+    const conf = (data.ai && data.ai.confidence !== undefined) ? data.ai.confidence : "--";
+    const mode = (data.ai && data.ai.mode) ? data.ai.mode : "--";
+    $("aiHint").textContent = `AI: ${selectedCat || "--"} • conf: ${conf} • mode: ${mode} • vendor: ${window.lastVendor || "--"}`;
+    $("btnRememberVendor").disabled = !(window.lastVendor && window.lastVendor !== "--");
+
+//$("moneyBox").textContent = `${moneyFmt(ocrTotal)}đ`;
+    $("amountInput").value = moneyFmt(ocrTotal);
+    await loadAmountLogs();
+    // auto note: ngày + category
+    const mapCat = {
+      food:"Tiền ăn",
+      house:"Tiền nhà",
+      stuff:"Đồ dùng",
+      other:"Khác",
+      move:"Đi lại"
+    };
+    const autoNote = `[${dd}/${mm}/${yy} - ${mapCat[selectedCat] || "Chi tiêu"}]`;
+    $("noteBox").value = autoNote;
+
+    // lưu note luôn (như file cũ của bạn)
+    await safeFetch("/ocr/update-note/", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ id: currentRecordID, note: autoNote })
+    });
+
+    $("btnSaveReceipt").disabled = false;
+    setStatus("Sẵn sàng");
+    logAction(`Xong OCR: ${moneyFmt(ocrTotal)}đ • danh mục: ${selectedCat || "?"}`);
+  });
+
+  $("btnSaveReceipt").addEventListener("click", async ()=>{
+    if(!currentRecordID){
+      showToast("❌ Chưa có hóa đơn để lưu", "error");
+      return;
+    }
+  
+    setStatus("Đang cập nhật...");
+    const note = $("noteBox").value;
+  
+    const res = await safeFetch("/ocr/update-note/", {
+      method:"POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ id: currentRecordID, note })
+    });
+  
+    if(!res.ok){
+      showToast("❌ Lưu hóa đơn thất bại", "error");
+      setStatus("Sẵn sàng");
+      return;
+    }
+  
+    showToast("✅ Đã lưu hóa đơn thành công!");
+    setStatus("Sẵn sàng");
+    logAction("Đã lưu hóa đơn.");
+  });  
+
+  // update note realtime
+  $("noteBox").addEventListener("keyup", async ()=>{
+    if(!currentRecordID) return;
+    await safeFetch("/ocr/update-note/", {
+      method:"POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ id: currentRecordID, note: $("noteBox").value })
+    });
+  });
+
+  // =========================
+  // 3) STATS + ALERT (Thống kê)
+  // =========================
+  let monthlyBudget = 0;
+  let barChart = null;
+  let donutChart = null;
+
+  function parseVND(input){
+    const s = String(input || "").trim().replaceAll(".", "").replaceAll(",", "");
+    const n = Number(s);
+    return Number.isFinite(n) ? n : NaN;
+  }
+
+  function fillMonthYear(){
+    const now = new Date();
+    const selM = $("selMonth");
+    const selY = $("selYear");
+
+    if(selM.options.length === 0){
+      for(let m=1; m<=12; m++){
+        const o = document.createElement("option");
+        o.value = m;
+        o.textContent = `Tháng ${m}`;
+        if(m === now.getMonth()+1) o.selected = true;
+        selM.appendChild(o);
+      }
+    }
+
+    if(selY.options.length === 0){
+      const yNow = now.getFullYear();
+      for(let y=yNow-2; y<=yNow+1; y++){
+        const o = document.createElement("option");
+        o.value = y;
+        o.textContent = `Năm ${y}`;
+        if(y === yNow) o.selected = true;
+        selY.appendChild(o);
+      }
+    }
+  }
+
+  function renderCharts(data){
+    // Bar chart (daily)
+    if(barChart) barChart.destroy();
+    barChart = new Chart($("barDaily"), {
+      type: "bar",
+      data: {
+        labels: data.chart_daily.labels,
+        datasets: [{
+          label: `Chi tiêu tháng ${data.meta.month}/${data.meta.year}`,
+          data: data.chart_daily.values
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          tooltip: {
+            callbacks: {
+              label: (ctx) => `${moneyFmt(ctx.raw)}đ`
+            }
+          }
+        },
+        scales: {
+          y: { ticks: { callback: v => (Number(v)||0).toLocaleString("vi-VN") } }
+        }
+      }
+    });
+
+    // Donut chart (category)
+    if(donutChart) donutChart.destroy();
+    donutChart = new Chart($("donutCategory"), {
+      type: "doughnut",
+      data: {
+        labels: data.chart_category.labels,
+        datasets: [{ data: data.chart_category.values }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          tooltip: {
+            callbacks: {
+              label: (ctx) => `${ctx.label}: ${moneyFmt(ctx.raw)}đ`
+            }
+          }
+        }
+      }
+    });
+  }
+
+  async function loadBudget(){
+    try{
+      const res = await safeFetch(URLS.getBudget, { method:"GET" });
+      const data = await res.json();
+      monthlyBudget = Number(data.monthly_budget || 0);
+    }catch(e){
+      // nếu backend chưa có endpoint get-budget thì fallback local
+      monthlyBudget = monthlyBudget || 3000000;
+    }
+    $("kpiBudget").textContent = moneyFmt(monthlyBudget) + "đ";
+  }
+
+  async function loadStats(){
+    fillMonthYear();
+
+    const m = $("selMonth").value;
+    const y = $("selYear").value;
+
+    setStatus("Đang tải thống kê...");
+    logAction(`Tải thống kê tháng ${m}/${y}...`);
+
+    const res = await safeFetch(`${URLS.stats}?month=${m}&year=${y}`, { method:"GET" });
+    const data = await res.json();
+
+    $("kpiToday").textContent = moneyFmt(data.kpi.today_total) + "đ";
+    $("kpiMonth").textContent = moneyFmt(data.kpi.month_total) + "đ";
+    $("kpiTopCat").textContent = data.kpi.top_category_label || "--";
+
+    $("kpiCompare").textContent =
+      `Tháng ${data.meta.prev_month}/${data.meta.prev_year}: ${moneyFmt(data.kpi.prev_month_total)}đ`;
+
+    if(data.kpi.growth_pct !== null && data.kpi.growth_pct !== undefined){
+      const g = data.kpi.growth_pct;
+      const arrow = g > 0 ? "📈 +" : (g < 0 ? "📉 " : "➖ ");
+      $("kpiGrowth").textContent = arrow + g + "%";
+    }else{
+      $("kpiGrowth").textContent = "Chưa đủ dữ liệu";
+    }
+
+    // Budget + alert (ưu tiên budget từ backend nếu có)
+    const backendBudget = data.budget?.monthly_budget;
+    if(backendBudget !== undefined && backendBudget !== null){
+      monthlyBudget = Number(backendBudget || 0);
+      $("kpiBudget").textContent = moneyFmt(monthlyBudget) + "đ";
+    }
+
+    const monthTotal = Number(data.kpi.month_total || 0);
+    const alertBox = $("alertBox");
+
+    if(monthlyBudget > 0){
+      const percent = Math.round(monthTotal * 10000 / monthlyBudget) / 100;
+
+      if(monthTotal > monthlyBudget){
+        alertBox.style.display = "block";
+        alertBox.innerHTML = `🚨 <b>Vượt ngân sách!</b> Bạn đã chi <b>${moneyFmt(monthTotal)}đ</b> / ${moneyFmt(monthlyBudget)}đ (${percent}%).`;
+      }else if(percent >= 80){
+        alertBox.style.display = "block";
+        alertBox.innerHTML = `⚠️ <b>Cảnh báo:</b> Bạn đã dùng <b>${percent}%</b> ngân sách (${moneyFmt(monthTotal)}đ / ${moneyFmt(monthlyBudget)}đ).`;
+      }else{
+        alertBox.style.display = "none";
+      }
+    }else{
+      alertBox.style.display = "none";
+    }
+
+    renderCharts(data);
+
+    setStatus("Sẵn sàng");
+    logAction("Đã cập nhật thống kê + biểu đồ.");
+  }
+
+  // Button: đặt ngân sách (đặt lại tùy ý)
+  $("btnSetBudget").addEventListener("click", async ()=>{
+    // đảm bảo đã load ngân sách hiện tại để gợi ý
+    if(!monthlyBudget) await loadBudget();
+
+    const v = prompt("Nhập ngân sách tháng (VND). Ví dụ: 3000000 hoặc 3.000.000", String(monthlyBudget || 3000000));
+    if(v === null) return;
+
+    const budget = parseVND(v);
+    if(!Number.isFinite(budget) || budget <= 0){
+      alert("Ngân sách không hợp lệ!");
+      return;
+    }
+
+    setStatus("Đang cập nhật ngân sách...");
+
+    try{
+      const res = await safeFetch(URLS.setBudget, {
+        method:"POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({ monthly_budget: budget })
+      });
+      const data = await res.json();
+      monthlyBudget = Number(data.monthly_budget || budget);
+    }catch(e){
+      monthlyBudget = budget; // fallback local
+    }
+
+    $("kpiBudget").textContent = moneyFmt(monthlyBudget) + "đ";
+    setStatus("Sẵn sàng");
+    logAction(`Đã đặt ngân sách mới: ${moneyFmt(monthlyBudget)}đ`);
+
+    await loadStats();
+  });
+
+  // Button: tải thống kê
+  $("btnLoadStats").addEventListener("click", async ()=>{
+    await loadBudget();
+    await loadStats();
+  });
+
+  // Button: xuất Excel báo cáo
+  $("btnExportReport").addEventListener("click", ()=>{
+    fillMonthYear();
+    const m = $("selMonth").value;
+    const y = $("selYear").value;
+    const url = `/ocr/export-report/?month=${m}&year=${y}`;
+    window.open(url, "_blank");
+    logAction(`Xuất báo cáo chi tiêu tháng ${m}/${y}`);
+  });
+
+  // init stats controls once
+  fillMonthYear();
+  loadBudget();
+
+
+  function renderLogs(logs){
+    if(!logs || logs.length === 0){
+      $("amountLogs").innerHTML = "Chưa có chỉnh sửa.";
+      return;
+    }
+    $("amountLogs").innerHTML = logs.map(l => {
+      const t = new Date(l.edited_at);
+      const time = t.toLocaleString();
+      const reason = l.reason ? ` • Lý do: ${l.reason}` : "";
+      return `- ${time}: ${l.old_amount.toLocaleString()}đ → <b>${l.new_amount.toLocaleString()}đ</b>${reason}`;
+    }).join("<br>");
+    }
+
+    async function loadAmountLogs(){
+      if(!currentRecordID) return;
+      const res = await safeFetch(`/ocr/amount-logs/${currentRecordID}/`, { method:"GET" });
+      const data = await res.json();
+      renderLogs(data.logs);
+    }
+
+    // bật chế độ sửa
+    $("btnEditAmount").addEventListener("click", ()=>{
+      $("btnSaveAmount").disabled = false;
+      $("amountInput").focus();
+    });
+
+    // lưu sửa tiền + log
+    $("btnSaveAmount").addEventListener("click", async ()=>{
+      if(!currentRecordID) { alert("Chưa có bản ghi!"); return; }
+
+      const raw = $("amountInput").value.trim();
+      const reason = prompt("Lý do chỉnh sửa (không bắt buộc):", "") || "";
+
+      // chỉ giữ số
+      const newAmount = Number(raw.replaceAll(",", "").replaceAll(".", ""));
+      if(!Number.isFinite(newAmount) || newAmount <= 0){
+        alert("Số tiền không hợp lệ!");
+        return;
+      }
+
+      setStatus("Đang cập nhật tổng tiền...");
+      await safeFetch("/ocr/update-amount/", {
+        method:"POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({ id: currentRecordID, new_amount: newAmount, reason })
+      });
+
+      $("btnSaveAmount").disabled = true;
+      setStatus("Sẵn sàng");
+      logAction("Đã cập nhật tổng tiền + lưu log.");
+      await loadAmountLogs();
+    });
+
+    // Ghi nhớ vendor + category 
+    $("btnRememberVendor").addEventListener("click", async ()=>{
+      // lấy vendor từ hint (hoặc lưu vendor vào biến global sau OCR)
+          // ưu tiên vendor đã lưu từ response OCR
+      const vendor = (window.lastVendor || "").trim();
+      if(!vendor || vendor === "--"){ alert("Không tìm thấy tên cửa hàng để ghi nhớ."); return; }
+
+      // category hiện tại bạn đang chọn (chip active)
+      const active = document.querySelector("#categoryChips .chip.active");
+      const cat = active ? active.dataset.cat : "other";
+
+      await safeFetch("/ocr/remember-vendor/", {
+        method:"POST",
+        headers:{ "Content-Type":"application/json" },
+        body: JSON.stringify({ pattern: vendor, category: cat, priority: 20 })
+      });
+
+      logAction(`Đã ghi nhớ vendor "${vendor}" -> ${cat}`);
+      alert("Đã ghi nhớ! Lần sau AI sẽ phân loại đúng hơn.");
+  });
+
+  function showToast(msg, type="warn", ms=2600){
+    const el = document.getElementById("toast");
+    if(!el) return alert(msg);
+    el.className = `toast ${type} show`;
+    el.textContent = msg;
+    clearTimeout(window.__toastTimer);
+    window.__toastTimer = setTimeout(()=> el.classList.remove("show"), ms);
+  }
+  
+  function showReceiptModal(){
+    document.getElementById("receiptModal").classList.add("show");
+  }
+  
+  function closeReceiptModal(){
+    document.getElementById("receiptModal").classList.remove("show");
+    resetReceiptState();
+  
+    const upload = document.getElementById("upload");
+    if(upload) upload.value = "";
+  }
+  
+
+</script>
+
+{% endblock %}
+

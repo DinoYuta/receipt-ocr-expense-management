@@ -1,0 +1,34 @@
+{% extends "base_ocr.html" %}
+{% block title %}Thông tin cá nhân{% endblock %}
+
+{% block content %}
+<div style="
+  min-height: 70vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+">
+  <div style="
+    width: 100%;
+    max-width: 420px;
+    padding: 22px;
+    border: 1px solid var(--line);
+    border-radius: var(--r);
+    background: rgba(255,255,255,.03);
+    box-shadow: var(--shadow);
+  ">
+    <h2 style="margin:0 0 6px;">👤 Thông tin cá nhân</h2>
+
+    <div style="display:grid; gap:12px; font-size:14px;">
+      <div>
+        <span style="color:var(--muted);">Tên</span><br>
+        <b>{{ request.user.name }}</b>
+      </div>
+      <div>
+        <span style="color:var(--muted);">Số điện thoại</span><br>
+        <b>{{ request.user.phone }}</b>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
